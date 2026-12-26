@@ -1,0 +1,301 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private profile for an authenticated Hower Commerce client or admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Full display name from Google Sign-In or user update."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 200,
+          "description": "Verified email address."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional profile avatar URL."
+        },
+        "companyName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional client business name."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional client contact phone or WhatsApp number."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Inquiry": {
+      "title": "Consultation Inquiry",
+      "description": "A submitted consultation request, service inquiry, or package selection.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated user UID owning this inquiry."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Contact full name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 200,
+          "description": "Contact email address."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 40,
+          "description": "Contact phone or WhatsApp number."
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Name of the client business or brand."
+        },
+        "service": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Selected service or package name."
+        },
+        "packagePlan": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional pricing package identifier."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000,
+          "description": "Project goals and inquiry details."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "in_review", "contacted", "closed", "cancelled"],
+          "description": "Current inquiry workflow state."
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional response note written by Hower Commerce admin."
+        },
+        "clientNote": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional follow-up note added by the client owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of submission."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last status or note update."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "fullName",
+        "email",
+        "phone",
+        "businessName",
+        "service",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedPackage": {
+      "title": "Saved Package",
+      "description": "A pricing package or service saved by an authenticated user for quick comparison.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who saved this package."
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Slug identifier of the package or service."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Package or service title."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["pricing", "service"],
+          "description": "Whether the saved item is a pricing package or service."
+        },
+        "priceLabel": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Display investment label such as Rs. 30,000."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when saved."
+        }
+      },
+      "required": ["ownerUid", "itemId", "title", "category", "createdAt"]
+    },
+    "PortfolioItem": {
+      "title": "Portfolio Item",
+      "description": "Agency portfolio showcase project managed by Hower Commerce admins.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Project title."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Shopify Development",
+            "Amazon Projects",
+            "Website Development",
+            "Social Media Marketing",
+            "Branding & Graphics",
+            "Advertising Campaigns"
+          ],
+          "description": "Portfolio filter category."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 600,
+          "description": "Concise project summary."
+        },
+        "deliverables": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Summary of key deliverables."
+        },
+        "isSample": {
+          "type": "boolean",
+          "description": "Whether the item is marked as a sample concept."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Admin UID who created this item."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "description",
+        "isSample",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Trusted database record granting administrative access.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the administrator."
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when admin role was granted."
+        }
+      },
+      "required": ["uid", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles accessible only by the owner or an admin."
+    },
+    "/users/{userId}/savedPackages/{packageId}": {
+      "schema": { "$ref": "#/entities/SavedPackage" },
+      "description": "User-saved pricing packages and services scoped to the owner."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Consultation and package inquiries submitted by verified users."
+    },
+    "/portfolioItems/{itemId}": {
+      "schema": { "$ref": "#/entities/PortfolioItem" },
+      "description": "Publicly readable portfolio projects editable strictly by admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin role registry. Read-only to self, no client writes."
+    }
+  }
+}

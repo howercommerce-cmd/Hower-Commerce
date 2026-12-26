@@ -1,0 +1,225 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 200 && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'howercommerce@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'companyName', 'phone', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isValidEmail(data.email)
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 120))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedPackage(data, userId, packageId) {
+      return data.keys().hasAll(['ownerUid', 'itemId', 'title', 'category', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'itemId', 'title', 'category', 'priceLabel', 'createdAt'])
+        && data.ownerUid == userId
+        && isValidId(data.ownerUid)
+        && data.itemId == packageId
+        && isValidId(data.itemId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.category in ['pricing', 'service']
+        && (!('priceLabel' in data) || (data.priceLabel is string && data.priceLabel.size() <= 60))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['ownerUid', 'fullName', 'email', 'phone', 'businessName', 'service', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'fullName', 'email', 'phone', 'businessName', 'service', 'packagePlan', 'message', 'status', 'adminNote', 'clientNote', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && isValidEmail(data.email)
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 40
+        && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 140
+        && data['service'] is string && data['service'].size() >= 2 && data['service'].size() <= 120
+        && (!('packagePlan' in data) || (data.packagePlan is string && data.packagePlan.size() <= 100))
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
+        && data.status in ['new', 'in_review', 'contacted', 'closed', 'cancelled']
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 1000))
+        && (!('clientNote' in data) || (data.clientNote is string && data.clientNote.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortfolioItem(data) {
+      return data.keys().hasAll(['title', 'category', 'description', 'isSample', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'category', 'description', 'deliverables', 'isSample', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.category in [
+          'Shopify Development',
+          'Amazon Projects',
+          'Website Development',
+          'Social Media Marketing',
+          'Branding & Graphics',
+          'Advertising Campaigns'
+        ]
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 600
+        && (!('deliverables' in data) || (data.deliverables is string && data.deliverables.size() <= 240))
+        && data.isSample is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /admins/{adminUid} ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isOwner(adminUid);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'companyName', 'phone', 'updatedAt']);
+
+      allow delete: if false;
+
+      // --- Subcollection: /users/{userId}/savedPackages/{packageId} ---
+      match /savedPackages/{packageId} {
+        allow get: if isValidId(userId) && isValidId(packageId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(packageId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidSavedPackage(incoming(), userId, packageId)
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(packageId) && isOwner(userId);
+      }
+    }
+
+    // --- Collection: /inquiries/{inquiryId} ---
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isVerified() && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+
+      allow list: if isVerified() && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isValidId(inquiryId)
+        && isVerified()
+        && isValidInquiry(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status == 'new'
+        && !('adminNote' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(inquiryId)
+        && isVerified()
+        && isValidInquiry(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Admin triage, status update, and response note
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt'])) ||
+          // Action 2: Client adds follow-up note (non-terminal states only)
+          (existing().ownerUid == request.auth.uid
+            && existing().status in ['new', 'in_review', 'contacted']
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['clientNote', 'updatedAt'])) ||
+          // Action 3: Client cancels own active inquiry
+          (existing().ownerUid == request.auth.uid
+            && existing().status in ['new', 'in_review']
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // --- Collection: /portfolioItems/{itemId} ---
+    match /portfolioItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+
+      allow create: if isValidId(itemId)
+        && isAdmin()
+        && isValidPortfolioItem(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(itemId)
+        && isAdmin()
+        && isValidPortfolioItem(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'description', 'deliverables', 'isSample', 'updatedAt']);
+
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+  }
+}
